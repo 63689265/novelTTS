@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎧 小说听书工具 - Edge TTS</title>
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --card: #ffffff;
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --accent: #10b981;
+            --text: #1f2937;
+            --text-muted: #6b7280;
+            --border: #e5e7eb;
+            --radius: 12px;
+            --shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fff;
+            padding: 24px 32px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 16px rgba(99,102,241,0.3);
+        }
+        header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.5px; }
+        header p { font-size: 0.85rem; opacity: 0.85; margin-top: 4px; }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+
+        /* ── Grid ── */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+
+        /* ── Card ── */
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-body { padding: 20px; }
+
+        /* ── Textarea ── */
+        textarea {
+            width: 100%;
+            height: 280px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            resize: vertical;
+            font-family: inherit;
+            transition: border-color 0.2s;
+            background: #fafafa;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: #fff;
+        }
+
+        /* ── Buttons ── */
+        .btn-row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+        }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        .btn-success { background: var(--accent); color: #fff; }
+        .btn-success:hover { background: #059669; }
+        .btn-outline {
+            background: transparent;
+            border: 1.5px solid var(--border);
+            color: var(--text-muted);
+        }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+        /* ── Voice Mapping ── */
+        .voice-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        .voice-table th {
+            text-align: left;
+            padding: 8px 10px;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .voice-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #f3f4f6;
+            vertical-align: middle;
+        }
+        .voice-table tr:last-child td { border-bottom: none; }
+        .voice-table select, .voice-table input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1.5px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.85rem;
+            background: #fafafa;
+            color: var(--text);
+        }
+        .voice-table select:focus, .voice-table input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+        .speaker-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: #eef2ff;
+            color: var(--primary);
+        }
+        .speaker-badge.narrator {
+            background: #f0fdf4;
+            color: #16a34a;
+        }
+
+        /* ── Params ── */
+        .param-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+        .param-item {
+            flex: 1;
+            min-width: 140px;
+        }
+        .param-item label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+        .param-item input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary);
+        }
+        .param-item .param-value {
+            font-size: 0.8rem;
+            color: var(--primary);
+            font-weight: 600;
+            margin-top: 2px;
+            text-align: center;
+        }
+
+        /* ── Preview Panel ── */
+        .preview-stat {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            flex-wrap: wrap;
+        }
+        .preview-stat span { display: flex; align-items: center; gap: 4px; }
+        .preview-stat strong { color: var(--text); }
+
+        .seg-list {
+            max-height: 220px;
+            overflow-y: auto;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 8px;
+            background: #fafafa;
+        }
+        .seg-item {
+            padding: 6px 10px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            font-size: 0.82rem;
+            line-height: 1.5;
+            border-left: 3px solid transparent;
+        }
+        .seg-item.dialog {
+            background: #eff6ff;
+            border-left-color: #3b82f6;
+        }
+        .seg-item.narrator {
+            background: #f0fdf4;
+            border-left-color: #22c55e;
+        }
+        .seg-speaker {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 0.78rem;
+        }
+        .seg-text { color: var(--text); margin-top: 2px; }
+
+        /* ── Progress ── */
+        .progress-wrap { margin-top: 14px; }
+        .progress-bar-bg {
+            background: #e5e7eb;
+            border-radius: 99px;
+            height: 10px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            border-radius: 99px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+        .progress-label {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* ── Audio Player ── */
+        .audio-card {
+            margin-top: 16px;
+            padding: 16px;
+            background: linear-gradient(135deg, #eef2ff, #f0fdf4);
+            border-radius: 10px;
+            display: none;
+        }
+        .audio-card.show { display: block; }
+        audio { width: 100%; margin-top: 10px; border-radius: 8px; }
+
+        /* ── History ── */
+        .file-list { list-style: none; }
+        .file-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 0.88rem;
+        }
+        .file-list li:last-child { border-bottom: none; }
+        .file-list a { color: var(--primary); text-decoration: none; font-weight: 600; }
+        .file-list a:hover { text-decoration: underline; }
+        .file-size { color: var(--text-muted); font-size: 0.8rem; }
+
+        /* ── Preview Voice ── */
+        .preview-voice-row { display: flex; gap: 10px; align-items: end; margin-top: 14px; }
+        .preview-voice-row select { flex: 1; }
+        .preview-voice-row input { flex: 2; }
+        .empty-hint {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* ── Toast ── */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #1f2937;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            display: none;
+            z-index: 999;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎧 小说听书工具</h1>
+    <p>基于 Edge TTS 智能听书 · 自动识别对话角色 · 支持自定义音色</p>
+</header>
+
+<div class="container">
+
+    <!-- 音色预览 -->
+    <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header">🎵 音色预览</div>
+        <div class="card-body">
+            <div class="preview-voice-row">
+                <select id="previewVoice">
+                    <!-- 动态填充 -->
+                </select>
+                <input type="text" id="previewText" value="你好，这是音色预览效果，请仔细听。" placeholder="输入预览文本">
+                <button class="btn btn-primary" onclick="playPreview()">▶ 试听</button>
+            </div>
+            <audio id="previewAudio" style="width:100%; margin-top:10px; display:none;" controls></audio>
+        </div>
+    </div>
+
+    <div class="main-grid">
+
+        <!-- 左栏：输入 & 参数 -->
+        <div>
+            <div class="card">
+                <div class="card-header">📖 小说文本</div>
+                <div class="card-body">
+                    <textarea id="novelText" placeholder="粘贴小说文本在此，支持多角色对话自动识别……
+
+示例：
+张无忌苦笑道：&quot;赵敏，你这是何苦呢？&quot;
+赵敏冷声道：&quot;我就是要让你永远记住今日之辱！&quot;
+张无忌叹了口气，转身离去。
+&quot;江湖再见！&quot;远处传来周芷若的声音。"></textarea>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="parseNovel()">🔍 解析文本</button>
+                        <button class="btn btn-outline" onclick="loadSample()">📄 加载示例</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 20px;">
+                <div class="card-header">🎛️ 朗读参数</div>
+                <div class="card-body">
+                    <div class="param-row">
+                        <div class="param-item">
+                            <label>语速 <span id="rateVal">+0%</span></label>
+                            <input type="range" id="rate" min="-50" max="100" value="0" step="10" oninput="updateParam('rate')">
+                        </div>
+                        <div class="param-item">
+                            <label>音量 <span id="volumeVal">+0%</span></label>
+                            <input type="range" id="volume" min="-50" max="50" value="0" step="10" oninput="updateParam('volume')">
+                        </div>
+                        <div class="param-item">
+                            <label>音高 <span id="pitchVal">+0Hz</span></label>
+                            <input type="range" id="pitch" min="-50" max="50" value="0" step="10" oninput="updateParam('pitch')">
+                        </div>
+                    </div>
+                    <div class="param-row">
+                        <div class="param-item">
+                            <label>输出文件名</label>
+                            <input type="text" id="outputFilename" value="" placeholder="留空自动生成" style="width:100%; padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:0.85rem;">
+                        </div>
+                    </div>
+                    <div class="btn-row" style="margin-top:4px;">
+                        <button class="btn btn-success" id="btnSynth" onclick="startSynthesize()" disabled>▶▶ 生成听书音频</button>
+                    </div>
+                    <div class="progress-wrap" id="progressWrap" style="display:none;">
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" id="progressBar"></div>
+                        </div>
+                        <div class="progress-label">
+                            <span id="progressText">准备中…</span>
+                            <span id="progressPct">0%</span>
+                        </div>
+                    </div>
+                    <div class="audio-card" id="audioCard">
+                        <strong>✅ 合成完成！</strong>
+                        <audio id="resultAudio" controls></audio>
+                        <div class="btn-row" style="margin-top:8px;">
+                            <a id="downloadLink" class="btn btn-outline" href="#" download>💾 下载 MP3</a>
+                            <button class="btn btn-outline" onclick="location.reload()">🔄 重新制作</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右栏：解析结果 & 音色配置 -->
+        <div>
+            <div class="card">
+                <div class="card-header">🎭 角色音色映射</div>
+                <div class="card-body">
+                    <div id="voiceMapHint" class="empty-hint">
+                        请先在左侧粘贴小说文本并点击「解析文本」<br>
+                        系统将自动识别角色并推荐音色
+                    </div>
+                    <div id="voiceMapArea" style="display:none;">
+                        <div class="preview-stat" id="parseStat"></div>
+                        <table class="voice-table">
+                            <thead>
+                                <tr>
+                                    <th>角色</th>
+                                    <th>音色选择</th>
+                                    <th>语速微调</th>
+                                </tr>
+                            </thead>
+                            <tbody id="voiceMapBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 20px;">
+                <div class="card-header">📋 段落预览</div>
+                <div class="card-body">
+                    <div id="segHint" class="empty-hint">解析后会在这里显示段落预览</div>
+                    <div id="segArea" style="display:none;">
+                        <div class="preview-stat" id="segStat"></div>
+                        <div class="seg-list" id="segList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 20px;">
+                <div class="card-header">📁 历史音频</div>
+                <div class="card-body">
+                    <ul class="file-list" id="fileList">
+                        <li style="color:var(--text-muted); font-size:0.88rem;">暂无历史文件</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    // ── 全局状态 ──
+    let gVoices = [];
+    let gVoiceMap = {};
+    let gSegments = [];
+    let gTaskId = null;
+    let gPollingTimer = null;
+
+    // ── 初始化 ──
+    async function init() {
+        // 加载音色列表
+        const resp = await fetch('/api/voices');
+        gVoices = await resp.json();
+
+        const sel = document.getElementById('previewVoice');
+        gVoices.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.id;
+            opt.textContent = `${v.name} (${v.gender})`;
+            sel.appendChild(opt);
+        });
+        sel.value = 'zh-CN-XiaoxiaoNeural';
+
+        loadHistory();
+    }
+
+    // ── 参数滑块 ──
+    function updateParam(id) {
+        const el = document.getElementById(id);
+        const val = parseInt(el.value);
+        const sign = val >= 0 ? '+' : '';
+        const suffix = id === 'rate' ? '%' : '%';
+        const display = id === 'pitch' ? `${sign}${val}Hz` : `${sign}${val}${suffix}`;
+        document.getElementById(id + 'Val').textContent = display;
+    }
+
+    // ── 解析小说 ──
+    async function parseNovel() {
+        const text = document.getElementById('novelText').value.trim();
+        if (!text) { toast('请先输入小说文本'); return; }
+
+        const btn = document.querySelector('.btn-primary');
+        btn.disabled = true;
+        btn.textContent = '⏳ 解析中…';
+
+        try {
+            const resp = await fetch('/api/parse', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ text })
+            });
+            const data = await resp.json();
+            gSegments = data.segments;
+            gVoiceMap = data.auto_voice_map;
+
+            renderVoiceMap(data.speakers, data.auto_voice_map);
+            renderSegments(data.segments);
+            document.getElementById('parseStat').innerHTML =
+                `<span>角色: <strong>${data.speakers.length}</strong></span>` +
+                `<span>段落: <strong>${data.total_segments}</strong></span>` +
+                `<span>字符: <strong>${data.total_chars.toLocaleString()}</strong></span>`;
+
+            document.getElementById('voiceMapHint').style.display = 'none';
+            document.getElementById('voiceMapArea').style.display = 'block';
+            document.getElementById('segHint').style.display = 'none';
+            document.getElementById('segArea').style.display = 'block';
+            document.getElementById('btnSynth').disabled = false;
+            toast('解析完成！可调整各角色音色后开始生成');
+        } catch (e) {
+            toast('解析失败: ' + e.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '🔍 解析文本';
+        }
+    }
+
+    // ── 渲染音色映射 ──
+    function renderVoiceMap(speakers, autoMap) {
+        const tbody = document.getElementById('voiceMapBody');
+        tbody.innerHTML = '';
+        speakers.forEach(sp => {
+            const voice = autoMap[sp] || 'zh-CN-XiaoxiaoNeural';
+            const tr = document.createElement('tr');
+            const isNarrator = sp === '旁白';
+            tr.innerHTML = `
+                <td><span class="speaker-badge ${isNarrator ? 'narrator' : ''}">${sp}</span></td>
+                <td>
+                    <select data-speaker="${sp}" onchange="onVoiceChange(this)">
+                        ${gVoices.map(v =>
+                            `<option value="${v.id}" ${v.id===voice?'selected':''}>${v.name} (${v.gender})</option>`
+                        ).join('')}
+                    </select>
+                </td>
+                <td>
+                    <input type="text" data-speaker="${sp}" value="+0%"
+                        placeholder="如 +10%"
+                        style="width:70px; padding:4px 6px; border:1.5px solid var(--border); border-radius:6px; font-size:0.82rem;">
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // ── 音色变更 ──
+    function onVoiceChange(sel) {
+        const speaker = sel.dataset.speaker;
+        gVoiceMap[speaker] = sel.value;
+    }
+
+    // ── 渲染段落预览 ──
+    function renderSegments(segs) {
+        document.getElementById('segStat').innerHTML =
+            `<span>共 <strong>${segs.length}</strong> 段</span>`;
+        const list = document.getElementById('segList');
+        list.innerHTML = segs.map(s => `
+            <div class="seg-item ${s.is_dialog ? 'dialog' : 'narrator'}">
+                <span class="seg-speaker">${s.speaker}</span>
+                <div class="seg-text">${s.text}</div>
+            </div>
+        `).join('');
+    }
+
+    // ── 预览音色 ──
+    async function playPreview() {
+        const voice = document.getElementById('previewVoice').value;
+        const text = document.getElementById('previewText').value.trim();
+        if (!text) { toast('请输入预览文本'); return; }
+
+        const audio = document.getElementById('previewAudio');
+        audio.style.display = 'none';
+        try {
+            const resp = await fetch('/api/preview', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ voice, text })
+            });
+            if (!resp.ok) throw new Error(await resp.text());
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            audio.src = url;
+            audio.style.display = 'block';
+            audio.play();
+            toast('正在播放…');
+        } catch (e) {
+            toast('预览失败: ' + e.message);
+        }
+    }
+
+    // ── 开始合成 ──
+    async function startSynthesize() {
+        const text = document.getElementById('novelText').value.trim();
+        if (!text) { toast('文本为空'); return; }
+
+        // 收集最新音色映射
+        document.querySelectorAll('#voiceMapBody select[data-speaker]').forEach(sel => {
+            gVoiceMap[sel.dataset.speaker] = sel.value;
+        });
+
+        const rate = document.getElementById('rate').value;
+        const volume = document.getElementById('volume').value;
+        const pitch = document.getElementById('pitch').value;
+        const filename = document.getElementById('outputFilename').value.trim();
+
+        const btn = document.getElementById('btnSynth');
+        btn.disabled = true;
+        btn.textContent = '⏳ 合成中…';
+
+        document.getElementById('progressWrap').style.display = 'block';
+        document.getElementById('audioCard').classList.remove('show');
+
+        try {
+            const resp = await fetch('/api/synthesize', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    text,
+                    voice_map: gVoiceMap,
+                    rate: (rate >= 0 ? '+' : '') + rate + '%',
+                    volume: (volume >= 0 ? '+' : '') + volume + '%',
+                    pitch: (pitch >= 0 ? '+' : '') + pitch + 'Hz',
+                    filename
+                })
+            });
+            const data = await resp.json();
+            gTaskId = data.task_id;
+            startPolling();
+        } catch (e) {
+            toast('启动失败: ' + e.message);
+            btn.disabled = false;
+            btn.textContent = '▶▶ 生成听书音频';
+        }
+    }
+
+    // ── 轮询进度 ──
+    function startPolling() {
+        if (gPollingTimer) clearInterval(gPollingTimer);
+        gPollingTimer = setInterval(async () => {
+            try {
+                const resp = await fetch(`/api/task/${gTaskId}`);
+                const task = await resp.json();
+                const pct = task.total > 0
+                    ? Math.round((task.progress / task.total) * 100)
+                    : 0;
+
+                document.getElementById('progressBar').style.width = pct + '%';
+                document.getElementById('progressPct').textContent = pct + '%';
+                document.getElementById('progressText').textContent =
+                    task.current_speaker
+                        ? `正在合成: ${task.current_speaker}… (${task.progress}/${task.total})`
+                        : '准备中…';
+
+                if (task.status === 'done') {
+                    clearInterval(gPollingTimer);
+                    onSynthDone(task);
+                } else if (task.status === 'error') {
+                    clearInterval(gPollingTimer);
+                    onSynthError(task.error);
+                }
+            } catch (e) {
+                clearInterval(gPollingTimer);
+            }
+        }, 1000);
+    }
+
+    function onSynthDone(task) {
+        const btn = document.getElementById('btnSynth');
+        btn.disabled = false;
+        btn.textContent = '▶▶ 生成听书音频';
+
+        document.getElementById('progressWrap').style.display = 'none';
+        document.getElementById('progressBar').style.width = '100%';
+
+        const card = document.getElementById('audioCard');
+        card.classList.add('show');
+        const audio = document.getElementById('resultAudio');
+        audio.src = `/api/audio/${task.file}`;
+        document.getElementById('downloadLink').href = `/api/audio/${task.file}`;
+
+        loadHistory();
+        toast('🎉 听书音频已生成！');
+    }
+
+    function onSynthError(err) {
+        document.getElementById('btnSynth').disabled = false;
+        document.getElementById('btnSynth').textContent = '▶▶ 生成听书音频';
+        document.getElementById('progressWrap').style.display = 'none';
+        toast('合成出错: ' + err);
+    }
+
+    // ── 加载历史 ──
+    async function loadHistory() {
+        try {
+            const resp = await fetch('/api/audio/list');
+            const files = await resp.json();
+            const list = document.getElementById('fileList');
+            if (!files.length) {
+                list.innerHTML = '<li style="color:var(--text-muted); font-size:0.88rem;">暂无历史文件</li>';
+                return;
+            }
+            list.innerHTML = files.map(f => `
+                <li>
+                    <a href="/api/audio/${f.name}" target="_blank">${f.name}</a>
+                    <span class="file-size">${(f.size/1024/1024).toFixed(2)} MB</span>
+                </li>
+            `).join('');
+        } catch (e) {}
+    }
+
+    // ── 加载示例 ──
+    function loadSample() {
+        document.getElementById('novelText').value = `张无忌苦笑道："赵敏，你这是何苦呢？"
+赵敏冷声道："我就是要让你永远记住今日之辱！"
+张无忌叹了口气，转身离去。
+
+"江湖再见！"远处传来周芷若的声音。
+
+她飞身跃起，剑光如虹，直刺向敌人的咽喉。
+"小心！"张三丰沉声道，手中拂尘轻轻一拂，便化解了这致命一击。
+
+赵敏的嘴角露出一丝冷笑："明教教主，也不过如此。"
+"你错了。"张无忌眼中精光一闪，"我只是不想伤人罢了。"
+
+周芷若低声道："无忌哥哥，你真的要离开吗？"
+张无忌没有回答，只是静静地望着远方的群山，眼中满是迷茫。`;
+        toast('示例已加载，点击「解析文本」开始');
+    }
+
+    // ── Toast ──
+    function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.display = 'block';
+        setTimeout(() => { el.style.display = 'none'; }, 3000);
+    }
+
+    init();
+</script>
+</body>
+</html>
